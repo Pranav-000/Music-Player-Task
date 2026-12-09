@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Music Player</title>
+</head>
+<body>
+
+    <main id="music-player">
+        <!-- Header & Track Info -->
+        <header>
+            <h1>Music Player</h1>
+            <p id="track-status">No track loaded</p>
+        </header>
+
+        <!-- Album Art / Placeholder -->
+        <section id="album-art-container">
+            <img id="album-art" src="" alt="Album Cover" width="200" height="200" hidden>
+        </section>
+
+        <!-- Song Metadata -->
+        <section id="track-info">
+            <h2 id="track-title">Select a song</h2>
+            <p id="track-artist">Unknown Artist</p>
+        </section>
+
+        <!-- Hidden Native Audio Element -->
+        <audio id="audio-engine" preload="metadata"></audio>
+
+        <!-- Progress & Time Scrubber -->
+        <section id="progress-controls">
+            <span id="current-time">0:00</span>
+            <input type="range" id="seek-bar" value="0" min="0" max="100" step="1" aria-label="Seek track">
+            <span id="total-duration">0:00</span>
+        </section>
+
+        <!-- Playback Buttons -->
+        <section id="playback-controls">
+            <button type="button" id="btn-shuffle" aria-label="Toggle Shuffle">Shuffle: Off</button>
+            <button type="button" id="btn-prev" aria-label="Previous Track">Prev</button>
+            <button type="button" id="btn-play-pause" aria-label="Play or Pause">Play</button>
+            <button type="button" id="btn-next" aria-label="Next Track">Next</button>
+            <button type="button" id="btn-repeat" aria-label="Toggle Repeat">Repeat: Off</button>
+        </section>
+
+        <!-- Volume Controls -->
+        <section id="volume-controls">
+            <button type="button" id="btn-mute" aria-label="Mute or Unmute">Mute</button>
+            <label for="volume-slider">Volume</label>
+            <input type="range" id="volume-slider" value="80" min="0" max="100" step="1">
+        </section>
+
+        <!-- Local File Uploader (Allows testing immediately without external links) -->
+        <section id="file-loader">
+            <label for="audio-files">Load Local Audio Files:</label>
+            <input type="file" id="audio-files" accept="audio/*" multiple>
+        </section>
+
+        <!-- Playlist Queue -->
+        <section id="playlist-section">
+            <h3>Playlist</h3>
+            <ul id="playlist">
+                <!-- Tracks will be dynamically inserted here -->
+            </ul>
+        </section>
+    </main>
+
+    <!-- Vanilla JavaScript Logic so the HTML file works out-of-the-box -->
+    <script>
+        const audio = document.getElementById('audio-engine');
+        const fileInput = document.getElementById('audio-files');
+        const playlistEl = document.getElementById('playlist');
+        const titleEl = document.getElementById('track-title');
+        const artistEl = document.getElementById('track-artist');
+        const statusEl = document.getElementById('track-status');
+        
+        const btnPlayPause = document.getElementById('btn-play-pause');
+        const btnPrev = document.getElementById('btn-prev');
+        const btnNext = document.getElementById('btn-next');
+        const btnShuffle = document.getElementById('btn-shuffle');
+        const btnRepeat = document.getElementById('btn-repeat');
+        const btnMute = document.getElementById('btn-mute');
+        
+        const seekBar = document.getElementById('seek-bar');
+        const currentTimeEl = document.getElementById('current-time');
+        const totalDurationEl = document.getElementById('total-duration');
+        const volumeSlider = document.getElementById('volume-slider');
+
+        let playlist = [];
+        let currentIndex = 0;
+        let isShuffle = false;
+        let isRepeat = false;
+
+        // Format seconds into M:SS
+        function formatTime(seconds) {
+            if (isNaN(seconds)) return '0:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+
+        // Load local audio files into the playlist
+        fileInput.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files);
+            if (!files.length) return;
+
+            playlist = files.map(file => ({
+                name: file.name.replace(/\.[^/.]+$/, ""),
+                url: URL.createObjectURL(file)
+            }));
+
+            renderPlaylist();
+            loadTrack(0);
+        });
+
+        function renderPlaylist() {
+            playlistEl.innerHTML = '';
+            playlist.forEach((track, index) => {
+                const li = document.createElement('li');
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = `${index + 1}. ${track.name}`;
+                btn.onclick = () => {
+                    loadTrack(index);
+                    playTrack();
+                };
+                li.appendChild(btn);
+                playlistEl.appendChild(li);
+            });
+        }
+
+        function loadTrack(index) {
+            if (!playlist.length) return;
+            currentIndex = index;
+            audio.src = playlist[currentIndex].url;
+            titleEl.textContent = playlist[currentIndex].name;
+            artistEl.textContent = `Track ${currentIndex + 1} of ${playlist.length}`;
+            statusEl.textContent = 'Ready';
+            seekBar.value = 0;
+        }
+
+        function playTrack() {
+            if (!audio.src) return;
+            audio.play();
+            btnPlayPause.textContent = 'Pause';
+            statusEl.textContent = 'Playing';
+        }
+
+        function pauseTrack() {
+            audio.pause();
+            btnPlayPause.textContent = 'Play';
+            statusEl.textContent = 'Paused';
+        }
+
+        btnPlayPause.addEventListener('click', () => {
+            if (audio.paused) {
+                playTrack();
+            } else {
+                pauseTrack();
+            }
+        });
+
+        btnNext.addEventListener('click', () => {
+            if (!playlist.length) return;
+            if (isShuffle) {
+                currentIndex = Math.floor(Math.random() * playlist.length);
+            } else {
+                currentIndex = (currentIndex + 1) % playlist.length;
+            }
+            loadTrack(currentIndex);
+            playTrack();
+        });
+
+        btnPrev.addEventListener('click', () => {
+            if (!playlist.length) return;
+            currentIndex = (currentIndex - 1 + playlist.length) % playlist.length;
+            loadTrack(currentIndex);
+            playTrack();
+        });
+
+        btnShuffle.addEventListener('click', () => {
+            isShuffle = !isShuffle;
+            btnShuffle.textContent = `Shuffle: ${isShuffle ? 'On' : 'Off'}`;
+        });
+
+        btnRepeat.addEventListener('click', () => {
+            isRepeat = !isRepeat;
+            audio.loop = isRepeat;
+            btnRepeat.textContent = `Repeat: ${isRepeat ? 'On' : 'Off'}`;
+        });
+
+        // Update seek bar as song plays
+        audio.addEventListener('timeupdate', () => {
+            currentTimeEl.textContent = formatTime(audio.currentTime);
+            if (audio.duration) {
+                seekBar.value = (audio.currentTime / audio.duration) * 100;
+            }
+        });
+
+        audio.addEventListener('loadedmetadata', () => {
+            totalDurationEl.textContent = formatTime(audio.duration);
+        });
+
+        // Auto-advance when song finishes
+        audio.addEventListener('ended', () => {
+            if (!isRepeat) {
+                btnNext.click();
+            }
+        });
+
+        // Scrubbing
+        seekBar.addEventListener('input', () => {
+            if (audio.duration) {
+                audio.currentTime = (seekBar.value / 100) * audio.duration;
+            }
+        });
+
+        // Volume & Mute
+        volumeSlider.addEventListener('input', () => {
+            audio.volume = volumeSlider.value / 100;
+            btnMute.textContent = audio.volume === 0 ? 'Unmute' : 'Mute';
+        });
+
+        btnMute.addEventListener('click', () => {
+            audio.muted = !audio.muted;
+            btnMute.textContent = audio.muted ? 'Unmute' : 'Mute';
+        });
+    </script>
+</body>
+</html>
